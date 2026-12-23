@@ -13,4 +13,6 @@ export type GameState = {
   finalists: string[] | null;
   winner: string | null;
 };
-export type StateResponse = GameState & { myVote: string | null };
+export type VoteState = Pick<GameState, "gameId" | "phase"> & { myVote: string | null };
+/** Combined client state and the uncached successful vote response. */
+export type StateResponse = GameState & Pick<VoteState, "myVote">;

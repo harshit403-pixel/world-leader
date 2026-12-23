@@ -19,6 +19,68 @@ At http://localhost:3000/admin (key: `admin`) you can add fake votes and skip to
 3. Add the variables from `.env.example` in Vercel, then deploy. Tables are created on first load.
 4. Go to `/admin` on your live site, enter your `ADMIN_KEY` and press **Start new game**. The 12 hours begin then, or at the time you set.
 
+## Production traffic and cache verification
+
+`GET /api/state` returns only `phase`, `gameId`, `now`, `endsAt`, `tallies`,
+`totalVotes`, `finalists`, and `winner`. It does not read cookies or look up a
+visitor's vote. The shared cache is Vercel's CDN, not process memory. Successful
+responses use these headers (also verified against a local production build):
+
+```text
+Cache-Control: public, max-age=0, must-revalidate
+CDN-Cache-Control: public, s-maxage=5, stale-while-revalidate=5
+Vercel-CDN-Cache-Control: public, s-maxage=5, stale-while-revalidate=5
+```
+
+The public response has no `Set-Cookie`; its Next.js `Vary` header contains router
+headers and `Accept-Encoding`, not `Cookie` or `*`. This makes successful GETs
+eligible for Vercel caching: five seconds fresh, then up to five seconds stale
+while revalidating. Vercel's targeted header takes precedence over ordinary
+`Cache-Control` and is consumed by Vercel rather than sent to the browser. See
+[Vercel cache headers](https://vercel.com/docs/caching/cache-control-headers) and
+[cache eligibility](https://vercel.com/docs/caching/cdn-cache).
+
+`GET /api/my-vote` establishes/reuses the existing signed cookie and returns
+`gameId`, `phase`, and `myVote`. It, vote/admin responses, and handled API errors
+use `Cache-Control: private, no-store` and both CDN headers set to `no-store`.
+Never put personal responses or responses setting cookies in the shared cache.
+
+Visible pages poll public state every 15 seconds; hidden pages skip polling.
+Personal state loads initially, on visibility restoration, after voting, and
+when the round changes. Voting, visibility restoration, and countdown zero
+trigger refreshes; overlapping requests are coalesced. Failures impose a
+30-second then 60-second backoff, including event refreshes, with a 10-second
+request timeout. The successful vote response updates the voter immediately;
+older CDN snapshots cannot overwrite it. Votes are validated against live
+database state, regardless of the displayed cached scores.
+
+Run `npm.cmd test` and `npm.cmd run build` in PowerShell. From this project's
+root, deploy the current working tree to the linked production project with:
+
+```powershell
+npx.cmd vercel deploy --prod --force
+```
+
+This uploads the local changes. The CLI must be logged in and the folder linked
+to the intended Vercel project, with its production environment variables set.
+See [Vercel deploy CLI](https://vercel.com/docs/cli/deploy).
+
+After deploying, substitute the production domain and run this GET twice within
+five seconds, using the same URL and no authorization or cache-bypass headers:
+
+```powershell
+curl.exe -sS -D - -o NUL https://YOUR-PRODUCTION-DOMAIN/api/state
+curl.exe -sS -D - -o NUL https://YOUR-PRODUCTION-DOMAIN/api/state
+```
+
+Confirm HTTP 200, the forwarded `CDN-Cache-Control` policy, no `Set-Cookie`, and
+`x-vercel-cache: HIT` on a warm request (`STALE` can appear during revalidation).
+Local `next start` confirms the origin headers but cannot prove a Vercel edge
+hit. If requests remain `MISS`, check deployment protection, authorization,
+cookie-setting middleware, and any overrides to the cache or `Vary` headers.
+Inspect `/api/my-vote` in browser DevTools: it must have the private/no-store
+policy and must never be a shared cache hit. Do not copy cookie values into logs.
+
 ## Add leader photos
 
 Put images in `public/leaders` named by country code (`in.jpg`, `us.webp`) and redeploy. Anyone without a photo shows their flag and initials.

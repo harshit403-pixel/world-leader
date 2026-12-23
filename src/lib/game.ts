@@ -1,7 +1,7 @@
 import "server-only";
 import { getDb, type Tx } from "./db";
 import { byCode, LEADERS } from "./leaders";
-import type { GameState, Phase, Tally } from "./types";
+import type { GameState, Phase, Tally, VoteState } from "./types";
 
 const FINALISTS = 10;
 export const isLocal = process.env.NODE_ENV !== "production" && !process.env.DATABASE_URL;
@@ -61,7 +61,7 @@ async function settle(tx: Tx) {
   }
 }
 
-async function readState(): Promise<GameState> {
+export async function getState(): Promise<GameState> {
   const db = await getDb();
   let g = await latestGame(db);
   if (!g && isLocal) {
@@ -86,27 +86,20 @@ async function readState(): Promise<GameState> {
   };
 }
 
-// Everyone polls the same numbers, so one database read serves a second and a half of players
-let cache: { at: number; value: Promise<GameState> } | null = null;
-export async function getState(): Promise<GameState> {
-  const age = cache ? Date.now() - cache.at : Infinity;
-  if (!cache || age > 1500) {
-    cache = { at: Date.now(), value: readState() };
-    cache.value.catch(() => (cache = null));
-  }
-  const at = cache.at;
-  const s = await cache.value;
-  return { ...s, now: s.now + Math.max(0, Date.now() - at) };
-}
-export const clearCache = () => void (cache = null);
-
-export async function getMyVote(voter: string, s: GameState): Promise<string | null> {
+export async function getMyVote(voter: string, s: Pick<GameState, "gameId" | "phase">): Promise<string | null> {
   if (!s.gameId || s.phase === "waiting") return null;
   const db = await getDb();
   const { rows } = await db.query("select country from votes where game_id = $1 and round = $2 and voter = $3", [
     s.gameId, roundOf(s.phase), voter,
   ]);
   return rows[0]?.country ?? null;
+}
+
+/** Personal state needs only the current game/round, not leaderboard queries. */
+export async function getVoteState(voter: string): Promise<VoteState> {
+  const g = await latestGame(await getDb());
+  const context = { gameId: g?.id ?? null, phase: g ? phaseOf(g) : "waiting" as Phase };
+  return { ...context, myVote: await getMyVote(voter, context) };
 }
 
 export type VoteResult = { ok: true } | { ok: false; status: number; error: string };
@@ -146,7 +139,6 @@ export async function castVote(voter: string, ipHash: string, country: string): 
     );
     return { ok: true };
   });
-  clearCache();
   return result;
 }
 
@@ -155,7 +147,6 @@ export async function startGame(hoursPerRound: number, startsAt = new Date()) {
   await db.query("insert into games (starts_at, round_ms) values ($1, $2)", [
     startsAt.toISOString(), Math.round(hoursPerRound * 3_600_000),
   ]);
-  clearCache();
 }
 
 /** Local testing only: jump to 10 seconds before the current round ends. */
@@ -166,7 +157,6 @@ export async function skipAhead() {
   await db.query("update games set starts_at = starts_at - make_interval(secs => $2) where id = $1", [
     s.gameId, Math.max(0, (s.endsAt - s.now) / 1000 - 10),
   ]);
-  clearCache();
 }
 
 /** Local testing only: fill the board with made-up votes. */
@@ -182,5 +172,4 @@ export async function addFakeVotes() {
       [s.gameId, roundOf(s.phase), code, 1 + Math.floor(Math.random() ** 2 * 900)],
     );
   }
-  clearCache();
 }

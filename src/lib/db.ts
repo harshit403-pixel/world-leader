@@ -38,7 +38,7 @@ async function connect(): Promise<Db> {
   if (process.env.DATABASE_URL) {
     const { Pool } = (await import("pg")).default;
     const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
-    pool.on("error", (e) => console.error("Database connection lost", e));
+    pool.on("error", () => console.error("Database connection lost"));
     db = {
       query: (sql, params) => pool.query(sql, params),
       async transaction(fn) {

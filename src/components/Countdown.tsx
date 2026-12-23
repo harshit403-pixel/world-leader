@@ -22,9 +22,7 @@ export default function Countdown({ state, offset, onZero }: { state: GameState;
   useEffect(() => {
     if (!atZero) return;
     onZero();
-    const t = setInterval(onZero, 2000);
-    return () => clearInterval(t);
-  }, [atZero, onZero]);
+  }, [atZero, endsAt, onZero]);
 
   if (phase === "done") return <Bar className="bg-gold"><p className="font-display text-xl sm:text-2xl">Voting is closed. Earth has a boss.</p></Bar>;
   if (!endsAt) return <Bar className="bg-gold"><p className="font-display text-xl sm:text-2xl">The game starts soon</p></Bar>;

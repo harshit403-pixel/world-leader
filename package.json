@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
+    "test": "node --experimental-transform-types --experimental-vm-modules --test tests/*.test.mjs",
     "photos": "node scripts/scan-photos.mjs",
     "predev": "npm run photos",
     "dev": "next dev",

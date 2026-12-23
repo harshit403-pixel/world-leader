@@ -1,7 +1,8 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { byCode, LEADERS, matches, type Leader } from "@/lib/leaders";
 import type { GameState, StateResponse } from "@/lib/types";
+import { GamePoller, POLL_INTERVAL } from "@/lib/game-poller";
 import Ballot from "./Ballot";
 import Countdown from "./Countdown";
 import Leaderboard from "./Leaderboard";
@@ -16,26 +17,23 @@ export default function Game({ initial }: { initial: GameState }) {
   const [picked, setPicked] = useState<string | null>(null);
   const [offline, setOffline] = useState(false);
 
-  const apply = useCallback((s: StateResponse) => {
-    setState(s);
-    setOffset(s.now - Date.now());
-    setOffline(false);
+  const poller = useRef<GamePoller | null>(null);
+  const refresh = useCallback(() => {
+    if (document.visibilityState === "visible") void poller.current?.refresh();
   }, []);
-
-  const refresh = useCallback(async () => {
-    try {
-      const res = await fetch("/api/state", { cache: "no-store" });
-      if (!res.ok) throw new Error();
-      apply(await res.json());
-    } catch {
-      setOffline(true);
-    }
-  }, [apply]);
+  const apply = useCallback((s: StateResponse) => poller.current?.acceptVote(s), []);
 
   useEffect(() => {
+    const client = new GamePoller(initial, (s, clockOffset) => {
+      setState(s);
+      if (clockOffset !== undefined) setOffset(clockOffset);
+    }, setOffline);
+    poller.current = client;
     refresh();
-    const t = setInterval(() => document.visibilityState === "visible" && refresh(), 4000);
-    const back = () => document.visibilityState === "visible" && refresh();
+    const t = setInterval(refresh, POLL_INTERVAL);
+    const back = () => {
+      if (document.visibilityState === "visible") void client.refresh(true);
+    };
     document.addEventListener("visibilitychange", back);
     // Shared links like /?pick=in open straight on that ballot
     const pick = new URLSearchParams(location.search).get("pick");
@@ -43,8 +41,10 @@ export default function Game({ initial }: { initial: GameState }) {
     return () => {
       clearInterval(t);
       document.removeEventListener("visibilitychange", back);
+      client.stop();
+      poller.current = null;
     };
-  }, [refresh]);
+  }, [initial, refresh]);
 
   const { phase, tallies, myVote } = state;
   const final = phase === "final";
