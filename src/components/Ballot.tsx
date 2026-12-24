@@ -1,4 +1,5 @@
 "use client";
+import Flag from "./Flag";
 import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import type { Leader } from "@/lib/leaders";
@@ -106,7 +107,7 @@ export default function Ballot({ leader: l, state, onVoted, onClose }: {
 
         <p className="mt-4 text-2xl font-extrabold leading-tight">{l.leader}</p>
         <p className="mt-1 flex items-center gap-2">
-          <img src={`/flags/${l.code}.svg`} alt="" className="h-4 w-6 border border-ink object-cover" />
+          <Flag code={l.code} className="h-4 w-6 border border-ink object-cover" />
           {l.title}, {l.country}
         </p>
         <p className="mt-2 font-bold" aria-live="polite">
@@ -115,13 +116,13 @@ export default function Ballot({ leader: l, state, onVoted, onClose }: {
 
         <div className="mt-4">
           {mine ? (
-            <button onClick={share} className="btn w-full bg-gold text-lg">Get friends to back {l.country}</button>
+            <button onClick={share} className="btn w-full bg-gold text-lg">Get friends to back {l.leader}</button>
           ) : out ? (
             <p className="font-bold">Knocked out. Only the top 10 are in the final.</p>
           ) : state.myVote ? (
             <p className="font-bold">You've already voted this round.{state.phase === "world" && " You get a new vote in the final."}</p>
           ) : open ? (
-            <button onClick={vote} disabled={busy} className="btn w-full bg-go text-xl">{busy ? "Stamping..." : `Vote for ${l.country}`}</button>
+            <button onClick={vote} disabled={busy} className="btn w-full bg-go text-xl">{busy ? "Stamping..." : `Vote for ${l.leader}`}</button>
           ) : (
             <p className="font-bold">{state.phase === "done" ? "Voting has closed." : "Voting hasn't opened yet."}</p>
           )}

@@ -105,12 +105,14 @@ export async function getVoteState(voter: string): Promise<VoteState> {
 export type VoteResult = { ok: true } | { ok: false; status: number; error: string };
 
 export async function castVote(voter: string, ipHash: string, country: string): Promise<VoteResult> {
-  if (!byCode.has(country)) return { ok: false, status: 400, error: "That country isn't in the game." };
+  if (!byCode.has(country)) return { ok: false, status: 400, error: "That leader isn't in the game." };
   const db = await getDb();
   await getState(); // settles the top 10 if the round just ended
   const maxPerIp = Number(process.env.MAX_VOTES_PER_IP) || 50;
 
   const result = await db.transaction(async (tx): Promise<VoteResult> => {
+    // Each statement must see votes committed by the previous lock holder.
+    await tx.query("set transaction isolation level read committed");
     const g = await latestGame(tx, "for share");
     const phase = g ? phaseOf(g) : "waiting";
     if (!g || phase === "waiting") return { ok: false, status: 409, error: "Voting hasn't opened yet." };
@@ -119,6 +121,15 @@ export async function castVote(voter: string, ipHash: string, country: string): 
       return { ok: false, status: 409, error: "The final has started. Pick one of the top 10." };
 
     const round = roundOf(phase);
+    // Transaction-scoped locks work with Neon's transaction pooler and release
+    // on commit/rollback. Include game and round so budgets remain independent.
+    await tx.query("select pg_advisory_xact_lock(hashtextextended($1, 0))", [
+      JSON.stringify(["vote-ip", g.id, round, ipHash]),
+    ]);
+    // A queued request may have waited across the round deadline.
+    const clock = await tx.query("select clock_timestamp() as now");
+    if (phaseOf({ ...g, now: +new Date(clock.rows[0].now) }) !== phase)
+      return { ok: false, status: 409, error: "The round has ended. Refresh and try again." };
     const mine = await tx.query("select 1 from votes where game_id = $1 and round = $2 and voter = $3", [g.id, round, voter]);
     if (mine.rows.length) return { ok: false, status: 409, error: "You've already voted this round." };
     const ip = await tx.query("select count(*)::int as n from votes where game_id = $1 and round = $2 and ip_hash = $3", [g.id, round, ipHash]);

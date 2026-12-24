@@ -1,3 +1,4 @@
+import Flag from "./Flag";
 import { initials, photoOf, type Leader } from "@/lib/leaders";
 
 /** The leader's photo if there is one in public/leaders, otherwise flag and initials. */
@@ -5,7 +6,7 @@ export default function Portrait({ l, className = "", text = "text-4xl" }: { l: 
   const photo = photoOf(l.code);
   return (
     <div className={`relative overflow-hidden bg-white ${className}`}>
-      <img src={photo ?? `/flags/${l.code}.svg`} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
+      {photo ? <img src={photo} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" /> : <Flag code={l.code} className="absolute inset-0 size-full" />}
       {!photo && (
         <span
           aria-hidden

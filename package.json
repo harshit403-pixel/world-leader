@@ -5,11 +5,12 @@
   "scripts": {
     "test": "node --experimental-transform-types --experimental-vm-modules --test tests/*.test.mjs",
     "photos": "node scripts/scan-photos.mjs",
-    "predev": "npm run photos",
+    "predev": "npm run flags && npm run photos",
     "dev": "next dev",
-    "prebuild": "npm run photos",
+    "prebuild": "npm run flags && npm run photos",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "flags": "node scripts/build-flags.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",

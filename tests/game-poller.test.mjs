@@ -15,7 +15,7 @@ const json = (value, headers) => Response.json(value, { headers });
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
 test("regular polls are public-only; visibility and round changes refresh personal state", async () => {
-  assert.equal(POLL_INTERVAL, 15_000);
+  assert.equal(POLL_INTERVAL, 30_000);
   const requests = [];
   const updates = [];
   let publicState = initial;
@@ -104,7 +104,7 @@ test("vote results survive an older in-flight GET and cached post-vote refresh",
   await flush();
   assert.equal(updates.at(-1).myVote, "in");
   assert.equal(updates.at(-1).totalVotes, 1);
-  assert.equal(requests, 3); // immediate public + personal refresh after voting
+  assert.equal(requests, 2); // personal state comes from the vote response
   poller.stop();
 });
 
@@ -127,4 +127,18 @@ test("CDN Age advances the countdown clock and stopping aborts pending work", as
   release(json({ ...initial, now: 9000 }));
   await pending;
   assert.equal(offset, -4000);
+});
+
+test("finished games stop periodic requests but allow explicit refresh", async () => {
+  let calls = 0;
+  const done = { ...initial, phase: "done" };
+  globalThis.fetch = async (url) => { calls++; return json(url === "/api/state" ? done : mine(done)); };
+  const poller = new GamePoller(done, () => {}, () => {});
+  await poller.poll();
+  assert.equal(calls, 0);
+  await poller.refresh();
+  assert.equal(calls, 2);
+  await poller.poll();
+  assert.equal(calls, 2);
+  poller.stop();
 });

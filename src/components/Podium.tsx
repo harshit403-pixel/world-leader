@@ -5,9 +5,9 @@ import type { Tally } from "@/lib/types";
 import Portrait from "./Portrait";
 
 const STEP = [
-  { h: "h-28 sm:h-36", bg: "bg-gold", order: "order-2", size: "h-32 sm:h-44" },
-  { h: "h-20 sm:h-24", bg: "bg-white", order: "order-1", size: "h-24 sm:h-36" },
-  { h: "h-16 sm:h-16", bg: "bg-blush", order: "order-3", size: "h-24 sm:h-36" },
+  { h: "min-h-28 sm:min-h-36", bg: "bg-gold", order: "order-2", size: "h-32 sm:h-44" },
+  { h: "min-h-20 sm:min-h-24", bg: "bg-white", order: "order-1", size: "h-24 sm:h-36" },
+  { h: "min-h-16", bg: "bg-blush", order: "order-3", size: "h-24 sm:h-36" },
 ];
 
 export default function Podium({ tallies, onPick }: { tallies: Tally[]; onPick: (code: string) => void }) {
@@ -25,6 +25,7 @@ export default function Podium({ tallies, onPick }: { tallies: Tally[]; onPick: 
                 animate={{ y: 0, scale: 1 }}
                 transition={{ type: "spring", stiffness: 420, damping: 16 }}
                 onClick={() => onPick(l.code)}
+                aria-label={`View ${l.leader} (${l.country})`}
                 className="block w-full px-1.5 text-center"
               >
                 <Portrait l={l} className={`${step.size} rounded-t-xl border-3 border-b-0 border-ink`} />
@@ -32,8 +33,9 @@ export default function Podium({ tallies, onPick }: { tallies: Tally[]; onPick: 
             ) : (
               <div className={`${step.size} mx-1.5 grid place-items-center rounded-t-xl border-3 border-b-0 border-dashed border-ink font-display text-4xl`}>?</div>
             )}
-            <div className={`${step.h} ${step.bg} border-4 border-b-0 border-ink px-1 pt-1.5 text-center`}>
-              <p className="truncate text-sm font-extrabold sm:text-base">{l ? l.country : "Open spot"}</p>
+            <div className={`${step.h} ${step.bg} border-4 border-b-0 border-ink px-1 py-1.5 text-center`}>
+              <p className="break-words text-sm font-extrabold leading-tight sm:text-base">{l ? l.leader : "Open spot"}</p>
+              {l && <p className="truncate text-xs sm:text-sm">{l.country}</p>}
               <p className="font-display text-2xl leading-none sm:text-3xl">
                 {i + 1}<span className="sr-only"> place</span>
               </p>

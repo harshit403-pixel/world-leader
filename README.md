@@ -45,8 +45,8 @@ while revalidating. Vercel's targeted header takes precedence over ordinary
 use `Cache-Control: private, no-store` and both CDN headers set to `no-store`.
 Never put personal responses or responses setting cookies in the shared cache.
 
-Visible pages poll public state every 15 seconds; hidden pages skip polling.
-Personal state loads initially, on visibility restoration, after voting, and
+Visible pages poll public state every 30 seconds; hidden pages skip polling.
+Personal state loads initially, on visibility restoration and
 when the round changes. Voting, visibility restoration, and countdown zero
 trigger refreshes; overlapping requests are coalesced. Failures impose a
 30-second then 60-second backoff, including event refreshes, with a 10-second
@@ -96,3 +96,13 @@ To add a country, add a row plus a flag at `public/flags/<code>.svg`. If the tot
 - Votes reset for the final. On a tie, whoever reached the score first is ahead.
 - If fewer than 10 countries get votes, the final is filled up from the list alphabetically.
 - Clearing cookies or using a private window gives someone a new vote, up to the network limit. For stronger protection, add a CAPTCHA or login.
+
+## Flag request optimization
+
+`npm run flags` generates all 195 SVG symbols with namespaced IDs, original viewBoxes and geometry, a content-hashed sprite in `public/flag-sprites`, and `src/data/flag-sprite.json`. Both predev and prebuild run it. All flag rendering uses `Flag.tsx`; portraits with photos still load their photos. The sprite has a one-year immutable browser cache policy. Keep previously published hashed files available for older pages.
+
+Periodic polling stops for finished games. Successful votes reuse personal state from the POST response and immediately refresh shared state. Public/private API cache policies are unchanged.
+
+Expected cold-cache full-roster flag requests: 195 down to 1 (99.49% fewer); a warm unchanged sprite needs no network request. Active periodic state requests drop from 240 to 120 per hour (50% fewer), and finished games send none periodically. These are estimates, not measured production traffic.
+
+Verification: production build and 13 tests passed; generated SVG parses with 195 symbols and unique IDs; source contains no individual flag URLs. Local production GET of the sprite returned HTTP 200 with `Cache-Control: public, max-age=31536000, immutable`. Browser network capture remains to be checked: with browser cache enabled, load the roster, scroll through it, and open ballots; filter Network by `flag` and confirm one sprite request and no `/flags/` requests.

@@ -1,4 +1,5 @@
 "use client";
+import Flag from "./Flag";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { byCode, LEADERS, matches, type Leader } from "@/lib/leaders";
 import type { GameState, StateResponse } from "@/lib/types";
@@ -30,7 +31,7 @@ export default function Game({ initial }: { initial: GameState }) {
     }, setOffline);
     poller.current = client;
     refresh();
-    const t = setInterval(refresh, POLL_INTERVAL);
+    const t = setInterval(() => { if (document.visibilityState === "visible") void client.poll(); }, POLL_INTERVAL);
     const back = () => {
       if (document.visibilityState === "visible") void client.refresh(true);
     };
@@ -95,8 +96,8 @@ export default function Game({ initial }: { initial: GameState }) {
 
       {mine && (phase === "world" || final) && !leader && (
         <button onClick={() => setPicked(mine.code)} className="fixed inset-x-0 bottom-0 z-20 flex w-full items-center justify-center gap-3 border-t-4 border-ink bg-gold px-4 py-3 font-extrabold">
-          <img src={`/flags/${mine.code}.svg`} alt="" className="h-5 w-8 border-2 border-ink object-cover" />
-          You voted {mine.country}. Get friends in
+          <Flag code={mine.code} className="h-5 w-8 border-2 border-ink object-cover" />
+          You voted for {mine.leader}. Get friends in
         </button>
       )}
 
@@ -115,8 +116,8 @@ function Winner({ leader, votes, total }: { leader?: Leader; votes: number; tota
       <div>
         <h1 className="text-balance font-display text-5xl leading-none sm:text-7xl">{leader.leader} is the Boss of Earth</h1>
         <p className="mt-5 flex items-center gap-3 text-xl">
-          <img src={`/flags/${leader.code}.svg`} alt="" className="h-7 w-11 border-2 border-ink object-cover" />
-          {leader.country} won with {votes.toLocaleString("en")} of {total.toLocaleString("en")} votes
+          <Flag code={leader.code} className="h-7 w-11 border-2 border-ink object-cover" />
+          {leader.country} · {votes.toLocaleString("en")} of {total.toLocaleString("en")} votes
         </p>
       </div>
     </section>
@@ -141,7 +142,7 @@ function Roster({ state, onPick }: { state: StateResponse; onPick: (code: string
         <>
           <input
             type="search" value={query} onChange={(e) => setQuery(e.target.value)}
-            aria-label="Search by country or leader" placeholder="Search country or leader"
+            aria-label="Search by leader or country" placeholder="Search leader or country"
             className="mt-4 w-full rounded-xl border-4 border-ink bg-white px-4 py-3 text-lg font-bold placeholder:font-medium placeholder:text-ink/70"
           />
           <div role="group" aria-label="Filter by region" className="mt-3 flex flex-wrap gap-2">
@@ -175,8 +176,8 @@ function Roster({ state, onPick }: { state: StateResponse; onPick: (code: string
                     {rank && <span className="absolute left-0 top-0 border-b-3 border-r-3 border-ink bg-white px-2 font-display text-lg leading-7">{rank}</span>}
                   </span>
                   <span className="flex flex-1 flex-col p-2.5">
-                    <span className="font-extrabold leading-tight">{l.country}</span>
-                    <span className="mb-2.5 mt-0.5 text-sm leading-tight">{l.leader}</span>
+                    <span className="font-extrabold leading-tight">{l.leader}</span>
+                    <span className="mb-2.5 mt-0.5 text-sm leading-tight">{l.country}</span>
                     <span className={`mt-auto block rounded-lg border-2 border-ink py-1.5 text-center font-extrabold ${canVote ? "bg-go" : mine ? "bg-white" : "bg-blush"}`}>
                       {canVote ? "Vote" : mine ? "Your vote" : "View"}
                     </span>

@@ -1,6 +1,6 @@
 import type { GameState, StateResponse, VoteState } from "./types";
 
-export const POLL_INTERVAL = 15_000;
+export const POLL_INTERVAL = 30_000;
 
 const sameRound = (a: Pick<GameState, "gameId" | "phase">, b: Pick<GameState, "gameId" | "phase">) =>
   a.gameId === b.gameId && a.phase === b.phase;
@@ -42,7 +42,12 @@ export class GamePoller {
     this.retryAfter = 0;
     this.publish(state.now - Date.now());
     this.offline(false);
-    void this.refresh(true);
+    this.needsPersonal = false;
+    void this.refresh();
+  }
+
+  poll() {
+    if (this.state.phase !== "done") return this.refresh();
   }
 
   stop() {
@@ -90,7 +95,7 @@ export class GamePoller {
     } catch {
       if (current()) {
         this.failures++;
-        this.retryAfter = Date.now() + Math.min(60_000, POLL_INTERVAL * 2 ** Math.min(this.failures, 2));
+        this.retryAfter = Date.now() + Math.min(60_000, 15_000 * 2 ** Math.min(this.failures, 2));
         this.offline(true);
       }
     } finally {

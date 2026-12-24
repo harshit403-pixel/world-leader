@@ -1,4 +1,5 @@
 "use client";
+import Flag from "./Flag";
 import { motion } from "motion/react";
 import { byCode } from "@/lib/leaders";
 import type { Phase, Tally } from "@/lib/types";
@@ -32,7 +33,7 @@ export default function Leaderboard({ tallies, phase, myVote, onPick }: {
             transition={{ type: "spring", stiffness: 120, damping: 20 }}
           />
           <span className="relative w-7 shrink-0 text-center font-display text-xl">{i + 1}</span>
-          <img src={`/flags/${t.code}.svg`} alt="" className="relative h-6 w-9 shrink-0 border-2 border-ink object-cover" />
+          <Flag code={t.code} className="relative h-6 w-9 shrink-0 border-2 border-ink object-cover" />
           <span className="relative min-w-0 flex-1 leading-tight">
             <span className="block truncate font-extrabold">{l.leader}</span>
             <span className="block truncate text-sm">{l.country}</span>
