@@ -1,5 +1,15 @@
 # Boss of Earth
 
+Round 1 history is available through **View Round 1 Results** during the final
+and after completion. The responsive modal loads `/api/results?gameId=...` only
+when opened and retains the result for subsequent opens. Successful public
+results are browser-cached for five minutes and CDN-cached for one hour with
+stale-while-revalidate; errors are non-cacheable. The read-only endpoint uses
+existing Round 1 tallies and stored finalists, preserves the existing tie order,
+and fills in zero-vote leaders in the same roster order used for qualification.
+Final rankings include zero-vote finalists. No break, timing change, database
+migration, or data rewrite is involved.
+
 195 world leaders, one planet. A 12-hour world round, then the top 10 fight a 12-hour final.
 
 ## Run it on your computer

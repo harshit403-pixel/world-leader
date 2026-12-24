@@ -1,5 +1,6 @@
 export type Phase = "waiting" | "world" | "final" | "done";
 export type Tally = { code: string; votes: number };
+export type RoundOneResults = { gameId: number; tallies: Tally[]; totalVotes: number; finalists: string[] };
 export type GameState = {
   phase: Phase;
   gameId: number | null;

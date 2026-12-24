@@ -46,7 +46,7 @@ export default function Leaderboard({ tallies, phase, myVote, onPick }: {
 
   return (
     <section aria-labelledby="board" className="rounded-2xl border-4 border-ink bg-white p-3 sm:p-4">
-      <h2 id="board" className="px-1 pb-2 font-display text-3xl">Leaderboard</h2>
+      <h2 id="board" className="px-1 pb-2 font-display text-3xl">{phase === "done" ? "Final rankings" : "Leaderboard"}</h2>
       {shown.length === 0 ? (
         <p className="px-1 pb-2">No votes yet. Cast the first one and your leader takes the lead.</p>
       ) : (

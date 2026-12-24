@@ -1,7 +1,7 @@
 import "server-only";
 import { getDb, type Tx } from "./db";
 import { byCode, LEADERS } from "./leaders";
-import type { GameState, Phase, Tally, VoteState } from "./types";
+import type { GameState, Phase, Tally, VoteState, RoundOneResults } from "./types";
 
 const FINALISTS = 10;
 export const isLocal = process.env.NODE_ENV !== "production" && !process.env.DATABASE_URL;
@@ -77,6 +77,10 @@ export async function getState(): Promise<GameState> {
   }
   const phase = phaseOf(g);
   const tallies = phase === "waiting" ? [] : await standings(db, g.id, roundOf(phase));
+  if ((phase === "final" || phase === "done") && g.finalists) {
+    const ranked = new Set(tallies.map(t => t.code));
+    tallies.push(...g.finalists.filter(code => !ranked.has(code)).map(code => ({ code, votes: 0 })));
+  }
   return {
     phase, gameId: g.id, now: g.now, tallies,
     endsAt: { waiting: g.start, world: g.start + g.roundMs, final: g.start + g.roundMs * 2, done: null }[phase],
@@ -183,4 +187,16 @@ export async function addFakeVotes() {
       [s.gameId, roundOf(s.phase), code, 1 + Math.floor(Math.random() ** 2 * 900)],
     );
   }
+}
+
+/** Frozen Round 1 standings, fetched only when requested for this game. */
+export async function getRoundOneResults(gameId: number): Promise<RoundOneResults | null> {
+  const db = await getDb();
+  const { rows } = await db.query("select id, finalists, starts_at, round_ms, clock_timestamp() as now from games where id = $1", [gameId]);
+  const g = rows[0];
+  if (!g || !g.finalists || +new Date(g.now) < +new Date(g.starts_at) + Number(g.round_ms)) return null;
+  const tallies = await standings(db, gameId, 1);
+  const ranked = new Set(tallies.map(t => t.code));
+  return { gameId, finalists: g.finalists, totalVotes: tallies.reduce((n, t) => n + t.votes, 0),
+    tallies: [...tallies, ...LEADERS.filter(l => !ranked.has(l.code)).map(l => ({ code: l.code, votes: 0 }))] };
 }

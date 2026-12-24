@@ -5,6 +5,7 @@ import { byCode, LEADERS, matches, type Leader } from "@/lib/leaders";
 import type { GameState, StateResponse } from "@/lib/types";
 import { GamePoller, POLL_INTERVAL } from "@/lib/game-poller";
 import Ballot from "./Ballot";
+import RoundOneResults from "./RoundOneResults";
 import Countdown from "./Countdown";
 import Leaderboard from "./Leaderboard";
 import Podium from "./Podium";
@@ -77,6 +78,8 @@ export default function Game({ initial }: { initial: GameState }) {
             <div className="border-b-8 border-ink"><Podium tallies={tallies} onPick={setPicked} /></div>
           </div>
         )}
+
+        {state.gameId && (final || phase === "done") && <RoundOneResults key={state.gameId} gameId={state.gameId} />}
 
         <div className="mt-8 grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_24rem]">
           <div className="lg:sticky lg:top-28 lg:order-2">

@@ -77,6 +77,8 @@ test("API separation, privacy, voting rules and round transitions", async (t) =>
   const personal = await entry("app/api/my-vote/route.ts");
   const vote = await entry("app/api/vote/route.ts");
   const admin = await entry("app/api/admin/route.ts");
+  const history = await entry("app/api/results/route.ts");
+  const historyRequest = (id) => new Request(`http://test/api/results?gameId=${id}`);
   const request = (body, headers = {}) => new Request("http://test/api", {
     method: "POST", headers: { "content-type": "application/json", "x-real-ip": "192.0.2.1", ...headers }, body: JSON.stringify(body),
   });
@@ -152,6 +154,17 @@ test("API separation, privacy, voting rules and round transitions", async (t) =>
       privateResponse(limited);
       jar = firstBrowser;
     });
+    await t.test("historical results reject invalid and unfinished games privately", async () => {
+      for (const id of ["bad", "0", "-1"]) {
+        const response = await history.GET(historyRequest(id));
+        assert.equal(response.status, 400);
+        privateResponse(response);
+      }
+      const active = await (await state.GET()).json();
+      const response = await history.GET(historyRequest(active.gameId));
+      assert.equal(response.status, 409);
+      privateResponse(response);
+    });
     await t.test("round transitions settle finalists/winner and allow a fresh vote in the final", async () => {
       await database.query("update games set starts_at = now() - interval '13 hours'");
       const final = await (await state.GET()).json();
@@ -159,6 +172,30 @@ test("API separation, privacy, voting rules and round transitions", async (t) =>
       assert.equal(final.finalists.length, 10);
       assert.equal(final.finalists[0], "in");
       assert.equal(final.totalVotes, 0);
+      assert.equal(final.tallies.length, 10);
+      assert.equal(final.endsAt - final.now > 10 * 3600000, true);
+      assert.equal(final.endsAt - final.now <= 11 * 3600000, true);
+      const before = await database.query("select * from votes order by game_id, round, voter");
+      const beforeTallies = await database.query("select * from tallies order by game_id, round, country");
+      const beforeGame = await database.query("select * from games order by id");
+      queries.length = 0;
+      forbidCookies = true;
+      const response = await history.GET(historyRequest(final.gameId));
+      forbidCookies = false;
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.has("set-cookie"), false);
+      assert.match(response.headers.get("vercel-cdn-cache-control"), /s-maxage=3600/);
+      assert.equal(queries.every(sql => /^select /i.test(sql)), true);
+      const historical = await response.json();
+      assert.equal(historical.tallies.length, 195);
+      assert.equal(new Set(historical.tallies.map(t => t.code)).size, 195);
+      assert.equal(historical.totalVotes, 2);
+      assert.deepEqual(historical.finalists, final.finalists);
+      assert.deepEqual(historical.tallies.slice(0, 2), [{ code: "in", votes: 1 }, { code: "us", votes: 1 }]);
+      assert.equal(historical.tallies.slice(2).every(t => t.votes === 0), true);
+      assert.deepEqual((await database.query("select * from votes order by game_id, round, voter")).rows, before.rows);
+      assert.deepEqual((await database.query("select * from tallies order by game_id, round, country")).rows, beforeTallies.rows);
+      assert.deepEqual((await database.query("select * from games order by id")).rows, beforeGame.rows);
       assert.equal((await (await personal.GET()).json()).myVote, null);
       const rejected = await vote.POST(request({ country: "zw" }));
       assert.equal(rejected.status, 409);
@@ -168,11 +205,14 @@ test("API separation, privacy, voting rules and round transitions", async (t) =>
       const done = await (await state.GET()).json();
       assert.equal(done.phase, "done");
       assert.equal(done.winner, "in");
+      assert.equal(done.tallies.length, 10);
+      assert.equal(done.totalVotes, 1);
+      assert.deepEqual(await (await history.GET(historyRequest(final.gameId))).json(), historical);
       assert.equal((await vote.POST(request({ country: "in" }))).status, 409);
     });
     await t.test("database failures return generic, non-cacheable errors", async () => {
       database.query = async () => { throw new Error("test database failure"); };
-      for (const response of [await state.GET(), await personal.GET(), await vote.POST(request({ country: "in" }))]) {
+      for (const response of [await state.GET(), await personal.GET(), await history.GET(historyRequest(1)), await vote.POST(request({ country: "in" }))]) {
         assert.equal(response.status, 503);
         privateResponse(response);
         assert.equal((await response.text()).includes("test database failure"), false);
