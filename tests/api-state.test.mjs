@@ -14,8 +14,9 @@ import { PGlite } from "@electric-sql/pglite";
 test("API separation, privacy, voting rules and round transitions", async (t) => {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../src");
   const context = vm.createContext({
-    console, Buffer, Date, URL, Request, Response,
-    process: { env: { NODE_ENV: "production", VOTE_SECRET: "isolated-test-secret", ADMIN_KEY: "test-admin", MAX_VOTES_PER_IP: "2" } },
+    console, Buffer, Date, URL, Request, Response, AbortSignal,
+    fetch: async () => Response.json({ success: true, hostname: "vote.test", action: "vote", challenge_ts: new Date().toISOString() }),
+    process: { env: { NODE_ENV: "production", TURNSTILE_SECRET_KEY: "test-only-secret", NEXT_PUBLIC_SITE_URL: "https://vote.test", VOTE_SECRET: "isolated-test-secret", ADMIN_KEY: "test-admin", MAX_VOTES_PER_IP: "2" } },
   });
   let jar = new Map();
   let writes = [];
@@ -80,7 +81,7 @@ test("API separation, privacy, voting rules and round transitions", async (t) =>
   const history = await entry("app/api/results/route.ts");
   const historyRequest = (id) => new Request(`http://test/api/results?gameId=${id}`);
   const request = (body, headers = {}) => new Request("http://test/api", {
-    method: "POST", headers: { "content-type": "application/json", "x-real-ip": "192.0.2.1", ...headers }, body: JSON.stringify(body),
+    method: "POST", headers: { "content-type": "application/json", "x-real-ip": "192.0.2.1", ...headers }, body: JSON.stringify({ turnstileToken: "test-token", ...body }),
   });
   function privateResponse(response) {
     assert.equal(response.headers.get("cache-control"), "private, no-store");
@@ -125,6 +126,13 @@ test("API separation, privacy, voting rules and round transitions", async (t) =>
       writes = [];
       await personal.GET();
       assert.equal(writes.length, 0);
+    });
+    await t.test("missing verification is rejected before any database query", async () => {
+      queries.length = 0;
+      const response = await vote.POST(request({ country: "in", turnstileToken: "" }));
+      assert.equal(response.status, 403);
+      privateResponse(response);
+      assert.equal(queries.length, 0);
     });
     await t.test("validation, one vote per browser, and IP limits remain enforced", async () => {
       const malformed = await vote.POST(request({}));

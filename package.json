@@ -10,7 +10,9 @@
     "prebuild": "npm run flags && npm run photos",
     "build": "next build",
     "start": "next start",
-    "flags": "node scripts/build-flags.mjs"
+    "flags": "node scripts/build-flags.mjs",
+    "dev:local": "node scripts/local-next.mjs dev",
+    "build:local": "node scripts/local-next.mjs build"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",

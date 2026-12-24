@@ -4,6 +4,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import type { Leader } from "@/lib/leaders";
 import type { StateResponse } from "@/lib/types";
+import Turnstile from "./Turnstile";
 import Portrait from "./Portrait";
 
 const BITS = Array.from({ length: 22 }, (_, i) => {
@@ -12,15 +13,20 @@ const BITS = Array.from({ length: 22 }, (_, i) => {
   return { x: Math.cos(a) * d, y: Math.sin(a) * d - 20, r: (i * 71) % 360, c: ["#ffc21a", "#e3172e", "#18b87f", "#2b1166"][i % 4] };
 });
 
-export default function Ballot({ leader: l, state, onVoted, onClose }: {
+export default function Ballot({ leader: l, state, onVoted, onClose, voteReady = false }: {
+  voteReady?: boolean;
   leader: Leader; state: StateResponse; onVoted: (s: StateResponse) => void; onClose: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const calm = useReducedMotion();
+  const [token, setToken] = useState("");
+  const [verificationAttempt, setVerificationAttempt] = useState(0);
+  const submitting = useRef(false);
   const [busy, setBusy] = useState(false);
   const [justVoted, setJustVoted] = useState(false);
   const [error, setError] = useState("");
   const [shared, setShared] = useState("");
+  useEffect(() => { setJustVoted(false); setToken(""); }, [state.gameId, state.phase]);
 
   useEffect(() => {
     const d = ref.current!;
@@ -36,11 +42,15 @@ export default function Ballot({ leader: l, state, onVoted, onClose }: {
   const votes = state.tallies[rank - 1]?.votes ?? 0;
 
   async function vote() {
+    if (!token || !voteReady || submitting.current || !open || out || state.myVote) return;
+    submitting.current = true;
+    const turnstileToken = token;
+    setToken("");
     setBusy(true);
     setError("");
     try {
       const res = await fetch("/api/vote", {
-        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ country: l.code }),
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ country: l.code, turnstileToken }),
       });
       const data = await res.json();
       if (!res.ok) setError(data.error ?? "Your vote didn't go through. Try again.");
@@ -52,7 +62,9 @@ export default function Ballot({ leader: l, state, onVoted, onClose }: {
     } catch {
       setError("Your vote didn't go through. Check your connection and try again.");
     }
+    submitting.current = false;
     setBusy(false);
+    setVerificationAttempt(n => n + 1);
   }
 
   async function share() {
@@ -75,7 +87,7 @@ export default function Ballot({ leader: l, state, onVoted, onClose }: {
       onClose={onClose}
       onClick={(e) => e.target === e.currentTarget && ref.current?.close()}
       aria-labelledby="ballot-title"
-      className="m-auto w-[min(23rem,calc(100vw-1.5rem))] overflow-visible bg-transparent text-ink"
+      className="m-auto w-[min(23rem,calc(100vw-1.5rem))] max-h-[calc(100dvh-1.5rem)] overflow-y-auto bg-transparent text-ink"
     >
       <motion.div initial={calm ? false : { y: 260, rotate: 5 }} animate={{ y: 0, rotate: 0 }} transition={{ type: "spring", stiffness: 260, damping: 22 }} className="ballot px-5 pb-6 pt-6">
         <div className="flex items-start justify-between gap-3">
@@ -122,7 +134,10 @@ export default function Ballot({ leader: l, state, onVoted, onClose }: {
           ) : state.myVote ? (
             <p className="font-bold">You've already voted this round.{state.phase === "world" && " You get a new vote in the final."}</p>
           ) : open ? (
-            <button onClick={vote} disabled={busy} className="btn w-full bg-go text-xl">{busy ? "Stamping..." : `Vote for ${l.leader}`}</button>
+            <>
+            {voteReady && !busy && !justVoted && <Turnstile key={`${state.gameId}-${state.phase}-${verificationAttempt}`} onToken={setToken} />}
+            <button onClick={vote} disabled={busy || !token || !voteReady} className="btn w-full bg-go text-xl">{busy ? "Stamping..." : `Vote for ${l.leader}`}</button>
+            </>
           ) : (
             <p className="font-bold">{state.phase === "done" ? "Voting has closed." : "Voting hasn't opened yet."}</p>
           )}

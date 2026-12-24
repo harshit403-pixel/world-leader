@@ -14,6 +14,29 @@ migration, or data rewrite is involved.
 
 ## Run it on your computer
 
+For local Turnstile testing use `npm run dev:local`. This binds to loopback and
+forces `DATABASE_URL` empty in the child process before Next loads env files,
+so database access uses local `.localdb` PGlite, never Neon. Use
+`npm run build:local` for a production build with the same database isolation.
+These commands do not edit your env files. Tests use isolated in-memory PGlite
+and mocked Siteverify responses without loading project secrets.
+
+Set `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` in `.env.local`.
+The secret is used only server-side. The widget loads only for an eligible
+ballot after personal vote state is known. Each vote attempt needs verification;
+expired tokens, provider errors, and rejected votes offer fresh verification.
+Siteverify consumes real tokens once; responses are never cached.
+
+Production requires real keys and an HTTPS `NEXT_PUBLIC_SITE_URL` whose hostname
+exactly matches the widget hostname. Action must be `vote`. Missing configuration
+fails closed. Official Cloudflare dummy keys are accepted only in local
+`NODE_ENV=development` (not on Vercel), and still go through Siteverify. Dummy
+responses use `example.com` and omit action, so those checks are relaxed only
+for that development mode. Dummy keys do not simulate real token replay semantics;
+use Cloudflare's spent-token test secret to exercise the rejection flow. See
+[Cloudflare testing keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/)
+and [server verification](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/).
+
 ```bash
 npm install
 npm run dev

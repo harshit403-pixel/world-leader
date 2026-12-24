@@ -18,7 +18,7 @@ export class GamePoller {
 
   constructor(
     initial: GameState,
-    private update: (state: StateResponse, offset?: number) => void,
+    private update: (state: StateResponse, offset?: number, voteReady?: boolean) => void,
     private offline: (value: boolean) => void,
   ) {
     this.state = initial;
@@ -28,7 +28,7 @@ export class GamePoller {
     this.update({
       ...this.state,
       myVote: this.personal && sameRound(this.personal, this.state) ? this.personal.myVote : null,
-    }, offset);
+    }, offset, !!this.personal && sameRound(this.personal, this.state));
   }
 
   acceptVote(state: StateResponse) {

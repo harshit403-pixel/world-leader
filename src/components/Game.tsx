@@ -17,6 +17,7 @@ export default function Game({ initial }: { initial: GameState }) {
   const [state, setState] = useState<StateResponse>({ ...initial, myVote: null });
   const [offset, setOffset] = useState(0);
   const [picked, setPicked] = useState<string | null>(null);
+  const [voteReady, setVoteReady] = useState(false);
   const [offline, setOffline] = useState(false);
 
   const poller = useRef<GamePoller | null>(null);
@@ -26,7 +27,8 @@ export default function Game({ initial }: { initial: GameState }) {
   const apply = useCallback((s: StateResponse) => poller.current?.acceptVote(s), []);
 
   useEffect(() => {
-    const client = new GamePoller(initial, (s, clockOffset) => {
+    const client = new GamePoller(initial, (s, clockOffset, ready) => {
+      setVoteReady(!!ready);
       setState(s);
       if (clockOffset !== undefined) setOffset(clockOffset);
     }, setOffline);
@@ -104,7 +106,7 @@ export default function Game({ initial }: { initial: GameState }) {
         </button>
       )}
 
-      {leader && <Ballot key={leader.code} leader={leader} state={state} onVoted={apply} onClose={() => setPicked(null)} />}
+      {leader && <Ballot voteReady={voteReady} key={leader.code} leader={leader} state={state} onVoted={apply} onClose={() => setPicked(null)} />}
     </>
   );
 }
